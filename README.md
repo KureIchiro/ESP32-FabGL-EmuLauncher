@@ -51,3 +51,59 @@ ROM やディスクの置き場所（`/MSX1`、`/PC88`、`/X1`、`/MZ25` など�
 - 各機種のフォルダの `partitions.csv` を消してビルドして USB で書き込むと、パーティションの分け方が元に戻り、EmuLauncher が使えなくなります（そのときは EmuLauncher をもう一度 USB で書き込みます）。
 - `emu_switch.h` を消してビルドしたものは単体の版になり、起動メニューに「Next」が出ず、`NEXT.TXT` も読みません。
 - 起動メニューに「(NO LAUNCHER)」と出るときは、EmuLauncher がまだ入っていません。
+
+---
+
+# EmuLauncher (Emulator Switching)
+
+EmuLauncher is a boot program for TTGO VGA32 that lets you switch between the MSX, MSX2+, MARK III, PC-8801mkIISR, X1, X1turbo, and MZ-2500 emulators.
+
+- Build each emulator separately as before, and place the binaries in `/EMU` on the SD card.
+- Select the next emulator from an emulator's startup menu. Your selection is saved to `/EMU/NEXT.TXT` on the SD card and takes effect after a power cycle or reset.
+- EmuLauncher writes a binary from the SD card only when switching emulators (about 10–20 seconds). Starting the same emulator takes the usual amount of time.
+
+## How It Works
+
+The 4 MB of flash is divided as follows (`partitions.csv`, which must be the same for every emulator and EmuLauncher):
+
+| Name | Size | Contents |
+|---|---|---|
+| app0 | 2.75 MB | Emulator (the partition used when flashing over USB) |
+| launcher | 1.125 MB | EmuLauncher |
+
+1. On startup, the emulator in app0 reads `/EMU/NEXT.TXT` from the SD card.
+2. If the selected emulator matches the one currently running, it continues normally. If a different emulator is selected and its `.BIN` file exists in `/EMU`, it switches to EmuLauncher and restarts.
+3. EmuLauncher writes that emulator's `.BIN` to app0 and restarts.
+
+## Setup
+
+1. **Emulator sketches**: Copy `emu_switch.h` and `partitions.csv` into each emulator sketch's folder. Use the same files for every emulator.
+   - The switching logic and the “Next” startup-menu option are included in an emulator's `.ino` only when these two files are present. Without them, the emulator works standalone as before.
+
+   Arduino IDE automatically uses the `partitions.csv` in the sketch folder, so keep the board settings as before (ESP32 Dev Module; configure PSRAM as described in each emulator's README). The Partition Scheme setting is not used.
+2. **Flash EmuLauncher over USB once**: Open this folder in Arduino IDE and flash it (board: ESP32 Dev Module; either PSRAM setting is fine). On the first startup, “INSTALLING THE LAUNCHER...” appears while EmuLauncher copies itself to the launcher partition (about 10 seconds). It then restarts and shows the emulator selection.
+3. **Create `/EMU` on the SD card and add each emulator's `.BIN` file**: In Arduino IDE, select **Sketch → Export Compiled Binary**. Rename the resulting `<sketch name>.ino.bin` files as follows:
+
+| Emulator | File name | Sketch |
+|---|---|---|
+| MSX | `/EMU/MSX.BIN` | MSX |
+| MSX2+ | `/EMU/MSX2.BIN` | MSX2 |
+| MARK III | `/EMU/MARKIII.BIN` | MarkIII |
+| PC-8801mkIISR | `/EMU/PC88.BIN` | PC88 |
+| X1 | `/EMU/X1.BIN` | X1 |
+| X1turbo | `/EMU/X1TURBO.BIN` | X1turbo |
+| MZ-2500 | `/EMU/MZ2500.BIN` | MZ2500_v2 |
+
+Keep ROM and disk files in their usual locations (such as `/MSX1`, `/PC88`, `/X1`, and `/MZ25`).
+
+## Usage
+
+- **Select an emulator**: In an emulator's startup menu, press Enter on “Next” to cycle through emulators that have a `.BIN` file. For MARK III, press TAB or the controller's C button in the ROM list. The selection is saved to `NEXT.TXT` and takes effect after a power cycle or reset. You can still select Run afterward to continue using the current emulator.
+- **EmuLauncher screen**: When “STARTING ...” appears during a switch, press ESC within 1.5 seconds to return to the emulator list. The list also appears if `NEXT.TXT` is missing or the selected emulator's `.BIN` file is not found.
+- **Flashing over USB**: You can continue to flash emulators over USB as before. They are written to app0, and EmuLauncher remains in place. However, if `NEXT.TXT` specifies a different emulator, the device switches to it on startup.
+
+## Notes
+
+- If you delete `partitions.csv` from an emulator's folder, build, and flash over USB, the default partition layout is restored and EmuLauncher will no longer work. Flash EmuLauncher over USB again to restore it.
+- If you delete `emu_switch.h` before building, the result is a standalone version: “Next” will not appear in the startup menu, and `NEXT.TXT` will not be read.
+- If “(NO LAUNCHER)” appears in the startup menu, EmuLauncher has not been installed yet.
