@@ -14,9 +14,9 @@
 
 #define EMU_DIR       "/EMU"
 #define EMU_NEXT_FILE "/EMU/NEXT.TXT"
-#define EMU_COUNT     7
-static const char *const EMU_ID[EMU_COUNT]   = { "MSX", "MSX2", "MARKIII", "PC88", "X1", "X1TURBO", "MZ2500" };
-static const char *const EMU_NAME[EMU_COUNT] = { "MSX", "MSX2+", "MARK III", "PC-8801mkIISR", "X1", "X1turbo", "MZ-2500" };
+#define EMU_COUNT     9
+static const char *const EMU_ID[EMU_COUNT]   = { "MSX", "MSX2", "MARKIII", "PC88", "X1", "X1TURBO", "MZ2500", "MD", "PCE" };
+static const char *const EMU_NAME[EMU_COUNT] = { "MSX", "MSX2+", "MARK III", "PC-8801mkIISR", "X1", "X1turbo", "MZ-2500", "MEGA DRIVE", "PC ENGINE" };
 
 static inline int emuIndexOf(const String &id) {
   for (int i = 0; i < EMU_COUNT; i++) if (id.equalsIgnoreCase(EMU_ID[i])) return i;
