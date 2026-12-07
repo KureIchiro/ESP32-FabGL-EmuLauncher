@@ -50,6 +50,13 @@ jobs:
           git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-SMSEmulator.git "$SOURCE_ROOT/ESP32-FabGL-SMSEmulator"
           git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-X1Emulator.git "$SOURCE_ROOT/ESP32-FabGL-X1Emulator"
 
+      - name: Apply emulator FabGL patches
+        run: |
+          PATCH_ROOT="$RUNNER_TEMP/emulator-sources/ESP32-FabGL-MDEmulator/fabgl_patch"
+          FABGL_SOURCE="$HOME/Arduino/libraries/FabGL/src"
+          cp "$PATCH_ROOT/displaycontroller.cpp" "$FABGL_SOURCE/displaycontroller.cpp"
+          cp "$PATCH_ROOT/vgacontroller.cpp" "$FABGL_SOURCE/dispdrivers/vgacontroller.cpp"
+
       - name: Build full-flash image
         run: |
           PARTITIONS="$HOME/.arduino15/packages/esp32/hardware/esp32/2.0.5/tools/partitions"
