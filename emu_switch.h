@@ -60,21 +60,46 @@ static inline void emuSwitchCheck(const char *myId) {
   if (esp_ota_set_boot_partition(p) == ESP_OK) { SD.end(); delay(50); esp_restart(); }
 }
 
+static int emuNextSaved = -1;
 static inline int emuNextInit(const char *myId) {
   const int next = emuReadNext(), me = emuIndexOf(myId);
-  return (next >= 0 && (next == me || emuBinExists(next))) ? next : me;
+  const int selected = (next >= 0 && (next == me || emuBinExists(next))) ? next : me;
+  emuNextSaved = selected;
+  return selected;
+}
+static inline int emuNextStep(int cur, int dir, const char *myId) {
+  if (!emuLauncherPartition()) return cur;
+  const int me = emuIndexOf(myId), step = dir < 0 ? EMU_COUNT - 1 : 1;
+  if (cur < 0) cur = me;
+  for (int k = 1; k <= EMU_COUNT; k++) {
+    const int i = (cur + k * step) % EMU_COUNT;
+    if (i == me || emuBinExists(i)) return i;
+  }
+  return cur;
+}
+static inline bool emuNextCommit(int cur) {
+  if (cur < 0 || cur >= EMU_COUNT || !emuLauncherPartition()) return false;
+  if (!emuWriteNext(cur)) { Serial.println("EMU: cannot write " EMU_NEXT_FILE); return false; }
+  emuNextSaved = cur;
+  return true;
 }
 static inline int emuNextCycle(int cur, const char *myId) {
   if (!emuLauncherPartition()) return cur;
   const int me = emuIndexOf(myId);
   for (int k = 1; k <= EMU_COUNT; k++) {
     const int i = (cur + k) % EMU_COUNT;
-    if (i == me || emuBinExists(i)) { emuWriteNext(i); return i; }
+    if (i == me || emuBinExists(i)) {
+      if (emuWriteNext(i)) emuNextSaved = i;
+      return i;
+    }
   }
   return cur;
 }
 static inline void emuNextLabel(int cur, const char *myId, char *buf, size_t n) {
-  if (!emuLauncherPartition()) { snprintf(buf, n, "%s (NO LAUNCHER)", EMU_NAME[cur < 0 ? 0 : cur]); return; }
-  if (cur == emuIndexOf(myId)) snprintf(buf, n, "%s", EMU_NAME[cur]);
-  else snprintf(buf, n, "%s (AFTER RESET)", EMU_NAME[cur]);
+  const int me = emuIndexOf(myId);
+  if (cur < 0 || cur >= EMU_COUNT) cur = me < 0 ? 0 : me;
+  const char *suffix = !emuLauncherPartition() ? " (NO LAUNCHER)"
+                     : cur != emuNextSaved ? " (AFTER RESET)"
+                     : cur != me ? " (NEXT AFTER RESET)" : "";
+  snprintf(buf, n, "%s%s", EMU_NAME[cur], suffix);
 }
