@@ -38,12 +38,15 @@ jobs:
       - name: Build full-flash image
         run: |
           PARTITIONS="$HOME/.arduino15/packages/esp32/hardware/esp32/2.0.17/tools/partitions"
+          SKETCH="$RUNNER_TEMP/EmuLauncher"
+          mkdir -p "$SKETCH"
+          cp EmuLauncher.ino emu_switch.h "$SKETCH/"
           cp partitions.csv "$PARTITIONS/emu_launcher.csv"
           arduino-cli compile \
             --fqbn esp32:esp32:esp32:FlashMode=dio,FlashFreq=40,FlashSize=4M \
             --build-path build \
             --build-property build.partitions=emu_launcher \
-            .
+            "$SKETCH"
 
           BOOTLOADER="$(find build -type f -name '*.bootloader.bin' -print -quit)"
           BOOT_APP0="$PARTITIONS/boot_app0.bin"
