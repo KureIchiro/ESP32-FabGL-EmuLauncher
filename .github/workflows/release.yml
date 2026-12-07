@@ -107,6 +107,9 @@ jobs:
               BUILD_PATH="$BUILD_ROOT/$psram/$sketch"
               mkdir -p "$SKETCH_DIR" "$BUILD_PATH"
               cp -a "$SOURCE_ROOT/$repo/$sketch/." "$SKETCH_DIR/"
+              if [ ! -f "$SKETCH_DIR/emu_settings.h" ] && [ -f "$SOURCE_ROOT/$repo/emu_settings.h" ]; then
+                cp "$SOURCE_ROOT/$repo/emu_settings.h" "$SKETCH_DIR/"
+              fi
               cp emu_switch.h partitions.csv "$SKETCH_DIR/"
               arduino-cli compile \
                 --fqbn "esp32:esp32:esp32:PSRAM=$psram" \
