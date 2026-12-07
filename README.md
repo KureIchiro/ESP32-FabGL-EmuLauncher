@@ -30,13 +30,13 @@ SD カードのピン配置は機種選択画面の「SD PINS」で変更でき�
 
 ### GitHub から書き込む
 
-[GitHub Releases](https://github.com/KureIchiro/ESP32-FabGL-EmuLauncher/releases/latest) から `EmuLauncher-full.bin` をダウンロードし、esptool で ESP32 の `0x0` へ書き込みます。これは bootloader・パーティション・EmuLauncher を含む 4MB の全体イメージです。
+[GitHub Releases](https://github.com/KureIchiro/ESP32-FabGL-EmuLauncher/releases/latest) から `EmuLauncher-full.bin` をダウンロードし、esptool で ESP32 の `0x0` へ書き込みます。これは bootloader・パーティション・EmuLauncher を含む 4MB の全体イメージです。同じ Release にある `Emulators-PSRAM-enabled.zip` または `Emulators-PSRAM-disabled.zip` のどちらかを使用する PSRAM 設定に合わせて選び、展開した `EMU` フォルダを SD カードのルートにコピーします。
 
 ```text
 esptool.py --chip esp32 --port COMx write_flash 0x0 EmuLauncher-full.bin
 ```
 
-初回起動時に EmuLauncher が自身を launcher パーティションへコピーします。全体イメージの書き込みでは、フラッシュ内の既存パーティション、ファームウェア、設定が置き換わります。GitHub Actions は `v` で始まるタグ（例: `v1.0.0`）を push するとイメージをビルドして GitHub Release に公開します。
+初回起動時に EmuLauncher が自身を launcher パーティションへコピーします。全体イメージの書き込みでは、フラッシュ内の既存パーティション、ファームウェア、設定が置き換わります。GitHub Actions は `v` で始まるタグ（例: `v1.0.0`）を push するとランチャーの `.bin` と、PSRAM 有効・無効それぞれのエミュレータ ZIP をビルドして GitHub Release に公開します。
 
 ### 使い方
 
@@ -78,13 +78,13 @@ Change the SD card pin configuration using **SD PINS** in the machine selector. 
 
 ### Flash from GitHub
 
-Download `EmuLauncher-full.bin` from [GitHub Releases](https://github.com/KureIchiro/ESP32-FabGL-EmuLauncher/releases/latest) and flash it to address `0x0` with esptool. This is a complete 4 MB image containing the bootloader, partition table, and EmuLauncher.
+Download `EmuLauncher-full.bin` from [GitHub Releases](https://github.com/KureIchiro/ESP32-FabGL-EmuLauncher/releases/latest) and flash it to address `0x0` with esptool. This is a complete 4 MB image containing the bootloader, partition table, and EmuLauncher. The same release also includes `Emulators-PSRAM-enabled.zip` and `Emulators-PSRAM-disabled.zip`; choose the one matching your PSRAM setting, extract it, and copy its `EMU` folder to the root of your SD card.
 
 ```text
 esptool.py --chip esp32 --port COMx write_flash 0x0 EmuLauncher-full.bin
 ```
 
-On first boot, EmuLauncher copies itself to the launcher partition. Flashing the full image replaces the existing flash partitions, firmware, and settings. GitHub Actions builds the image and publishes a GitHub Release whenever a tag beginning with `v` (for example, `v1.0.0`) is pushed.
+On first boot, EmuLauncher copies itself to the launcher partition. Flashing the full image replaces the existing flash partitions, firmware, and settings. GitHub Actions builds the launcher `.bin` and both PSRAM-enabled/disabled emulator ZIPs, then publishes them in a GitHub Release whenever a tag beginning with `v` (for example, `v1.0.0`) is pushed.
 
 ### Use
 

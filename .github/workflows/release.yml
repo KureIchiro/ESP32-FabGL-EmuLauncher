@@ -38,6 +38,18 @@ jobs:
           arduino-cli lib update-index
           arduino-cli lib install FabGL@1.0.9
 
+      - name: Check out emulator sources
+        run: |
+          SOURCE_ROOT="$RUNNER_TEMP/emulator-sources"
+          mkdir -p "$SOURCE_ROOT"
+          git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-88SREmulator.git "$SOURCE_ROOT/ESP32-FabGL-88SREmulator"
+          git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-MDEmulator.git "$SOURCE_ROOT/ESP32-FabGL-MDEmulator"
+          git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-MSX2Emulator.git "$SOURCE_ROOT/ESP32-FabGL-MSX2Emulator"
+          git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-MZ25Emulator.git "$SOURCE_ROOT/ESP32-FabGL-MZ25Emulator"
+          git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-PCEEmulator.git "$SOURCE_ROOT/ESP32-FabGL-PCEEmulator"
+          git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-SMSEmulator.git "$SOURCE_ROOT/ESP32-FabGL-SMSEmulator"
+          git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-X1Emulator.git "$SOURCE_ROOT/ESP32-FabGL-X1Emulator"
+
       - name: Build full-flash image
         run: |
           PARTITIONS="$HOME/.arduino15/packages/esp32/hardware/esp32/2.0.17/tools/partitions"
@@ -76,11 +88,49 @@ jobs:
             0x10000 build/EmuLauncher.ino.bin
           test "$(stat -c%s dist/EmuLauncher-full.bin)" -eq 4194304
 
+          SOURCE_ROOT="$RUNNER_TEMP/emulator-sources"
+          OUTPUT_ROOT="$RUNNER_TEMP/emulator-output"
+          BUILD_ROOT="$RUNNER_TEMP/emulator-build"
+          mkdir -p "$OUTPUT_ROOT" "$BUILD_ROOT"
+          for psram in enabled disabled; do
+            EMU_DIR="$OUTPUT_ROOT/$psram/EMU"
+            mkdir -p "$EMU_DIR"
+            while IFS='|' read -r repo sketch machine; do
+              SKETCH_DIR="$RUNNER_TEMP/sketches/$psram/$sketch"
+              BUILD_PATH="$BUILD_ROOT/$psram/$sketch"
+              mkdir -p "$SKETCH_DIR" "$BUILD_PATH"
+              cp -a "$SOURCE_ROOT/$repo/$sketch/." "$SKETCH_DIR/"
+              cp emu_switch.h partitions.csv "$SKETCH_DIR/"
+              arduino-cli compile \
+                --fqbn "esp32:esp32:esp32:PSRAM=$psram" \
+                --build-path "$BUILD_PATH" \
+                --build-property build.partitions=emu_launcher \
+                "$SKETCH_DIR"
+              test -f "$BUILD_PATH/$sketch.ino.bin"
+              cp "$BUILD_PATH/$sketch.ino.bin" "$EMU_DIR/$machine.BIN"
+            done <<'MACHINES'
+          ESP32-FabGL-MSX2Emulator|MSX|MSX
+          ESP32-FabGL-MSX2Emulator|MSX2|MSX2
+          ESP32-FabGL-SMSEmulator|MarkIII|MARKIII
+          ESP32-FabGL-88SREmulator|PC88|PC88
+          ESP32-FabGL-X1Emulator|X1|X1
+          ESP32-FabGL-X1Emulator|X1turbo|X1TURBO
+          ESP32-FabGL-MZ25Emulator|MZ2500_v2|MZ2500
+          ESP32-FabGL-MDEmulator|MegaDrive|MD
+          ESP32-FabGL-PCEEmulator|PCEngine|PCE
+          MACHINES
+            test "$(find "$EMU_DIR" -maxdepth 1 -name '*.BIN' | wc -l)" -eq 9
+            (cd "$OUTPUT_ROOT/$psram" && zip -qr "$GITHUB_WORKSPACE/dist/Emulators-PSRAM-$psram.zip" EMU)
+          done
+
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v4
         with:
-          name: EmuLauncher-full
-          path: dist/EmuLauncher-full.bin
+          name: EmuLauncher-release
+          path: |
+            dist/EmuLauncher-full.bin
+            dist/Emulators-PSRAM-enabled.zip
+            dist/Emulators-PSRAM-disabled.zip
           if-no-files-found: error
 
       - name: Publish GitHub release
@@ -88,6 +138,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/EmuLauncher-full.bin \
+          gh release create "$GITHUB_REF_NAME" \
+            dist/EmuLauncher-full.bin \
+            dist/Emulators-PSRAM-enabled.zip \
+            dist/Emulators-PSRAM-disabled.zip \
             --title "$GITHUB_REF_NAME" \
             --generate-notes
