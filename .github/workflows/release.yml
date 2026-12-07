@@ -59,9 +59,9 @@ jobs:
           ESPTOOL_ENV="$RUNNER_TEMP/esptool"
           python -m venv "$ESPTOOL_ENV"
           "$ESPTOOL_ENV/bin/python" -m pip install esptool==4.8.1
-          env -u PYTHONPATH "$ESPTOOL_ENV/bin/python" -c 'import esptool; print(esptool.__file__)'
+          env -u PYTHONPATH "$ESPTOOL_ENV/bin/python" -I -c 'import esptool; print(esptool.__file__)'
           mkdir -p dist
-          env -u PYTHONPATH "$ESPTOOL_ENV/bin/python" -m esptool --chip esp32 merge_bin \
+          env -u PYTHONPATH "$ESPTOOL_ENV/bin/python" -I -m esptool --chip esp32 merge_bin \
             --flash_mode dio \
             --flash_freq 40m \
             --flash_size 4MB \
