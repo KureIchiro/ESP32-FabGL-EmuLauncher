@@ -23,15 +23,15 @@ TTGO VGA32 で、MSX・MSX2+・MARK III・PC-8801mkIISR・X1・X1turbo・MZ-2500
 
 SD カードのピン配置は EmuLauncher の機種選択画面にある「SD PINS」で変更できます。左右キーで選び、設定は ESP32 に保存されます。SD カードを認識できない場合も同じ画面から選び直せます。
 
-## GitHub Releases 用のビルド
+## GitHub から書き込む
 
-Arduino CLI と ESP32 ボードパッケージをセットアップした Windows 環境で、プロジェクトルートの `build_release.bat` を実行します。`build_out/release` に次の3ファイルが作られます。
+[Releases](https://github.com/KureIchiro/ESP32-FabGL-EmuLauncher/releases/latest) から `EmuLauncher-full.bin` をダウンロードし、esptool で ESP32 の `0x0` へ書き込みます。これは bootloader・パーティション・EmuLauncher を含む4MBの全体イメージです。
 
-- `EmuLauncher-full.bin`: bootloader・パーティション・EmuLauncherを含む4MBの全体イメージ。esptoolで `0x0` から書き込みます。
-- `Emulators-PSRAM-enabled.zip`: PSRAM有効設定でビルドした9機種の `/EMU` フォルダ。
-- `Emulators-PSRAM-disabled.zip`: PSRAM無効設定でビルドした9機種の `/EMU` フォルダ。
+```text
+esptool.py --chip esp32 --port COMx write_flash 0x0 EmuLauncher-full.bin
+```
 
-EmuLauncherの書き込み例: `esptool.py --chip esp32 --port COMx write_flash 0x0 EmuLauncher-full.bin`。全体イメージの書き込みでは既存のパーティション、ファームウェア、設定が置き換わります。エミュレータZIPは使用するPSRAM設定のものを展開し、中の `EMU` フォルダをSDカードのルートにコピーしてください。
+書き込み後、初回起動時に EmuLauncher が自身を launcher パーティションへコピーします。全体イメージの書き込みでは、フラッシュ内の既存のパーティション、ファームウェア、設定が置き換わります。GitHub Actions は `v` で始まるタグ（例: `v1.0.0`）を push するとイメージをビルドして GitHub Release に公開します。
 
 ## 使い方
 
