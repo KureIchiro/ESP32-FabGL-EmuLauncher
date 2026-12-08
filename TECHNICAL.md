@@ -15,9 +15,10 @@ Arduino IDE はスケッチのフォルダの `partitions.csv` を自動で使�
 
 1. 電源を入れると app0 のエミュレータが起動し、SD の `/EMU/NEXT.TXT` を読みます。
 2. 書いてある機種が自分なら、そのまま動きます（同じ機種のままなら今までと同じ速さで起動）。ほかの機種で、その `.BIN` が `/EMU` にあれば、EmuLauncher に切り替えて再起動します。
-3. EmuLauncher はその機種の `.BIN` を app0 に書き込み、再起動します。`NEXT.TXT` が無い・不正・読み取れないときや、書いてある機種の `.BIN` が無いときは、SD ピン設定を含む機種一覧を出します。
+3. EmuLauncher はその機種の `.BIN` を app0 に書き込み、再起動します。`NEXT.TXT` が無いときや、書いてある機種の `.BIN` が無いときは機種の一覧を出します。
 
-- SD ピンは NVS の `emu/sd` 設定を使います。機種一覧の「SD PINS」から変更でき、SD を認識できないときもピン選択画面を表示します。
+- 起動メニューの「Next」は ←→ で選ぶだけでは SD に書かず、Enter で決めたときだけ `NEXT.TXT` に書きます（2026-12-07）。`emu_switch.h` の SD の読み書きは POSIX の stat / open / read / write（Arduino の File と String はヒープを取るので使わない）。
+- 起動の設定（SD のピン = MISO / MOSI の組み合わせ 3 種、MSX / MSX2 のキーボードの配列）は `emu_settings.h`（全機種と EmuLauncher で同じファイル）が ESP32 の NVS（名前空間 `emu`、`partitions.csv` の nvs）に保存し、次の起動から使います。書くのは変えたときだけ。
 - 各機種の `.ino` は、`emu_switch.h` と `partitions.csv` があるときだけ切り替えの処理と起動メニューの「Next」が入ります。無ければ単体の版で、「Next」は出ず、`NEXT.TXT` も読みません。
 - 各機種を USB で書き込むと app0 に入り、EmuLauncher はそのまま残ります。ただし `NEXT.TXT` にほかの機種が書いてあると、起動時にその機種へ切り替わります（書き込んだ機種が一瞬で別の機種に替わるのはこのためです）。
 - `partitions.csv` を消してビルドして USB で書き込むと、パーティションの分け方が元に戻り、EmuLauncher が使えなくなります（そのときは EmuLauncher をもう一度 USB で書き込みます）。

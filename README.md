@@ -1,18 +1,15 @@
-# EmuLauncher / エミュレータ切り替えランチャー
+# EmuLauncher（機種の切り替え）
 
-[日本語](#日本語) | [English](#english)
+TTGO VGA32 で、MSX・MSX2+・MARK III・PC-8801mkIISR・X1・X1turbo・MZ-2500・メガドライブ・PC エンジンのエミュレータを切り替えて使うための起動用プログラムです。各機種の起動メニューで「次に起動する機種」を選び、電源を入れ直すかリセットすると、その機種に切り替わります（切り替えるときだけ 10〜20 秒かかります）。
+しくみは `TECHNICAL.md` にあります。
 
-## 日本語
+## 準備
 
-TTGO VGA32 で、MSX・MSX2+・MARK III・PC-8801mkIISR・X1・X1turbo・MZ-2500・メガドライブ・PC エンジンのエミュレータを切り替えて使うための起動用プログラムです。各機種の起動メニューで「次に起動する機種」を選び、電源を入れ直すかリセットすると切り替わります（切り替え時のみ 10〜20 秒かかります）。
+ビルドしないときは、1〜3 の代わりに下の「リリースのファイルで書き込む」の手順で書き込みます。
 
-仕組みの詳細は [TECHNICAL.md](./TECHNICAL.md) を参照してください。
-
-### 準備
-
-1. **各機種のスケッチ**: 各機種のスケッチフォルダに `emu_switch.h` と `partitions.csv` をコピーします（全機種で同じファイル）。ボード設定は今までどおりです（Partition Scheme の設定は使われません）。
-2. **EmuLauncher を一度だけ USB で書き込む**: このフォルダを Arduino IDE で開いて書き込みます（ボード: ESP32 Dev Module、PSRAM は有効・無効どちらでも可）。初回起動時に「INSTALLING THE LAUNCHER...」と表示され、約 10 秒後に機種選択画面になります。
-3. **SD カードの `/EMU` に各機種の `.BIN` を置く**: Arduino IDE の「スケッチ」→「コンパイルしたバイナリを出力」で作成した `<スケッチ名>.ino.bin` を、次の名前にします。
+1. **各機種のスケッチ**: 各機種のスケッチのフォルダに、`emu_switch.h` と `partitions.csv` をコピーします（全機種で同じファイル）。ボードの設定は今までどおりです（Partition Scheme の設定は使われません）。
+2. **EmuLauncher を 1 回だけ USB で書き込む**: このフォルダを Arduino IDE で開いて書き込みます（ボード: ESP32 Dev Module。PSRAM はどちらでもよい）。最初の起動で「INSTALLING THE LAUNCHER...」と出て、約 10 秒で機種の選択になります。
+3. **SD カードの `/EMU` に各機種の `.BIN` を置く**: Arduino IDE の「スケッチ」→「コンパイルしたバイナリを出力」で作った `<スケッチ名>.ino.bin` を、次の名前にします。
 
 | 機種 | ファイル名 | スケッチ |
 |---|---|---|
@@ -26,46 +23,51 @@ TTGO VGA32 で、MSX・MSX2+・MARK III・PC-8801mkIISR・X1・X1turbo・MZ-2500
 | メガドライブ | `/EMU/MD.BIN` | MegaDrive |
 | PC エンジン | `/EMU/PCE.BIN` | PCEngine |
 
-SD カードのピン配置は機種選択画面の「SD PINS」で変更できます。左右キーで選び、設定は ESP32 に保存されます。SD カードを認識できない場合も同じ画面から選び直せます。
+SD カードのピンは、各機種の起動メニューの「SD」で選んだピン（MISO / MOSI）を EmuLauncher も使います（ESP32 の中に保存。全機種共通）。SD カードが読めないときはピンを選ぶ画面が出ます（キーボードの ←→、Enter = 保存して再起動）。
 
-### GitHub から書き込む
+## リリースのファイルで書き込む（ビルドしないとき）
 
-[GitHub Releases](https://github.com/KureIchiro/ESP32-FabGL-EmuLauncher/releases/latest) から `EmuLauncher-full.bin` をダウンロードし、esptool で ESP32 の `0x0` へ書き込みます。これは bootloader・パーティション・EmuLauncher を含む 4MB の全体イメージです。同じ Release にある `Emulators-PSRAM-enabled.zip` または `Emulators-PSRAM-disabled.zip` のどちらかを使用する PSRAM 設定に合わせて選び、展開した `EMU` フォルダを SD カードのルートにコピーします。
+[リリース](https://github.com/KureIchiro/ESP32-FabGL-EmuLauncher/releases)の Assets にある次のファイルを使います。
 
-Windows では、Python をインストールしたうえでコマンドプロンプトまたは PowerShell から次のコマンドを実行します。
+- `EmuLauncher-full.bin`: ブートローダー・パーティション・EmuLauncher が入った 4MB の全体イメージです。esptool で ESP32 の 0x0 に書き込みます。
+- `Emulators-PSRAM-enabled.zip` / `Emulators-PSRAM-disabled.zip`: 9 機種分の `.BIN` です。使う PSRAM の設定に合わせてどちらかを選び、展開した `EMU` フォルダを SD カードの直下にコピーします。
 
-```text
+Windows では、Python を入れてから、`EmuLauncher-full.bin` があるフォルダで次のコマンドを実行します（コマンドプロンプトでも PowerShell でもよい。`COM3` は ESP32 をつないだポートに合わせます）。
+
+```
 python -m pip install esptool==4.8.1
 python -m esptool --chip esp32 --port COM3 write_flash 0x0 EmuLauncher-full.bin
 ```
 
-`EmuLauncher-full.bin` があるフォルダで実行してください。`python` コマンドが使えない場合は、代わりに `py -m pip ...` と `py -m esptool ...` を使います。
+`python` が使えないときは、`py -m pip ...` と `py -m esptool ...` を使います。
 
-初回起動時に EmuLauncher が自身を launcher パーティションへコピーします。全体イメージの書き込みでは、フラッシュ内の既存パーティション、ファームウェア、設定が置き換わります。GitHub Actions は `v` で始まるタグ（例: `v1.0.0`）を push するとランチャーの `.bin` と、PSRAM 有効・無効それぞれのエミュレータ ZIP をビルドして GitHub Release に公開します。
+最初の起動で「INSTALLING THE LAUNCHER...」と出て、約 10 秒で機種の選択になります。全体イメージを書き込むと、フラッシュの中のパーティション・プログラム・設定（SD のピンなど）は置き換わります。
 
-### 使い方
+## 使い方
 
-- **機種を選ぶ**: 各機種の起動メニューの「Next」で Enter を押すたびに、`.BIN` がある機種が順に変わります（MARK III・メガドライブ・PC エンジンは ROM 一覧で TAB またはコントローラのボタン 3）。選択後も、そのまま Run で現在の機種を使えます。
-- **選び直す**: 切り替え時に「STARTING ...」と表示されている間（1.5 秒）に ESC を押すと、機種一覧を開けます。
-- **SD ピンを選ぶ**: ESC で機種一覧を開き、上下キーで「SD PINS」を選んで左右キーで変更します。選択したピンは ESP32 に保存され、次回起動から使われます。
-- 起動メニューに「(NO LAUNCHER)」と表示される場合、EmuLauncher はまだインストールされていません。
+- **機種を選ぶ**: 各機種の起動メニューの「Next」で ←→ を押すと `.BIN` がある機種が順に変わり、Enter で決めます（このときだけ `/EMU/NEXT.TXT` に書き、「(NEXT AFTER RESET)」と出ます。決める前は「(AFTER RESET)」）。決めたあとでも、そのまま Run で今の機種を使えます。
+- **選び直す**: 切り替えのときに「STARTING ...」と出ている間（1.5 秒）に ESC を押すと、機種の一覧から選べます。
+- 起動メニューに「(NO LAUNCHER)」と出るときは、EmuLauncher がまだ入っていません。
 
-### 元に戻す
+## 元に戻す
 
-- **切り替えだけを止める**: SD カードの `/EMU/NEXT.TXT` を削除します。USB で書き込んだ機種がそのまま起動します。
-- **EmuLauncher を削除する**: Arduino IDE の「ツール」→「Erase All Flash Before Sketch Upload」を「Enabled」にし、`emu_switch.h` と `partitions.csv` のないフォルダ（リリース版のまま）から使う機種を書き込みます。完了後は「Disabled」に戻します。SD カードの中身は消えません。
+- **切り替えだけを止める**: SD カードの `/EMU/NEXT.TXT` を消します。USB で書き込んだ機種がそのまま起動します。
+- **EmuLauncher を消す**: 「ツール」→「Erase All Flash Before Sketch Upload」を「Enabled」にして、`emu_switch.h` と `partitions.csv` の無いフォルダ（リリース版のまま）から使う機種を書き込みます。終わったら「Disabled」に戻します。SD カードの中身は消えません（ESP32 に保存した設定（SD のピンなど）は消えます）。
 
-## English
+---
 
-EmuLauncher is a boot launcher for switching between the MSX, MSX2+, MARK III, PC-8801mkIISR, X1, X1turbo, MZ-2500, Mega Drive, and PC Engine emulators on the TTGO VGA32. Select the next machine from an emulator's startup menu, then reset or power-cycle the board to switch. Switching takes about 10–20 seconds; normal startup is unchanged.
+# English
 
-See [TECHNICAL.md](./TECHNICAL.md) for details about how it works.
+A boot program for switching between the MSX, MSX2+, MARK III, PC-8801mkIISR, X1, X1turbo, MZ-2500, Mega Drive and PC Engine emulators on the TTGO VGA32. Choose the next machine in an emulator's boot menu, then power-cycle or reset the board to switch to it (only a switch takes 10-20 seconds).
+How it works: see `TECHNICAL.md`.
 
-### Setup
+## Setup
 
-1. **Prepare each emulator sketch**: Copy `emu_switch.h` and `partitions.csv` into each emulator sketch folder (use the same files for all machines). Keep the existing board settings; the IDE's Partition Scheme setting is not used.
-2. **Flash EmuLauncher once over USB**: Open this folder in Arduino IDE and upload it (board: ESP32 Dev Module; PSRAM may be enabled or disabled). On first boot, the screen shows “INSTALLING THE LAUNCHER...” and opens the machine selector after about 10 seconds.
-3. **Put each emulator `.BIN` on the SD card**: In Arduino IDE, use **Sketch → Export Compiled Binary**, then rename the resulting `<sketch-name>.ino.bin` files as follows and place them in `/EMU`.
+Without building, use the steps in "Flash the release files" below instead of steps 1-3.
+
+1. **Each emulator sketch**: copy `emu_switch.h` and `partitions.csv` into each emulator's sketch folder (the same files for all machines). Keep the usual board settings (the Partition Scheme setting is not used).
+2. **Flash EmuLauncher once over USB**: open this folder in Arduino IDE and upload it (board: ESP32 Dev Module; PSRAM either way). On the first start, "INSTALLING THE LAUNCHER..." appears, and the machine selector opens after about 10 seconds.
+3. **Put each machine's `.BIN` in `/EMU` on the SD card**: rename the `<sketch name>.ino.bin` made with Arduino IDE "Sketch" → "Export Compiled Binary" as follows.
 
 | Machine | File name | Sketch |
 |---|---|---|
@@ -79,31 +81,33 @@ See [TECHNICAL.md](./TECHNICAL.md) for details about how it works.
 | Mega Drive | `/EMU/MD.BIN` | MegaDrive |
 | PC Engine | `/EMU/PCE.BIN` | PCEngine |
 
-Change the SD card pin configuration using **SD PINS** in the machine selector. Use the left/right keys to choose a pin set; the selection is saved on the ESP32. If the SD card is not detected, you can reopen this screen and try another pin set.
+EmuLauncher uses the SD card pins (MISO / MOSI) chosen with the boot menu item `SD` of the emulators (kept in the ESP32, shared by all machines). If the SD card cannot be read, a pin selection screen appears (keyboard: Left/Right, Enter = save and restart).
 
-### Flash from GitHub
+## Flash the release files (without building)
 
-Download `EmuLauncher-full.bin` from [GitHub Releases](https://github.com/KureIchiro/ESP32-FabGL-EmuLauncher/releases/latest) and flash it to address `0x0` with esptool. This is a complete 4 MB image containing the bootloader, partition table, and EmuLauncher. The same release also includes `Emulators-PSRAM-enabled.zip` and `Emulators-PSRAM-disabled.zip`; choose the one matching your PSRAM setting, extract it, and copy its `EMU` folder to the root of your SD card.
+Use these files from the Assets of the [Releases](https://github.com/KureIchiro/ESP32-FabGL-EmuLauncher/releases) page.
 
-On Windows, install Python and run these commands from Command Prompt or PowerShell:
+- `EmuLauncher-full.bin`: a complete 4 MB image with the bootloader, the partition table and EmuLauncher. Flash it to address 0x0 of the ESP32 with esptool.
+- `Emulators-PSRAM-enabled.zip` / `Emulators-PSRAM-disabled.zip`: the `.BIN` files of all 9 machines. Choose the one that matches the PSRAM setting you use, extract it, and copy its `EMU` folder to the root of the SD card.
 
-```text
+On Windows, install Python, then run these commands in the folder that holds `EmuLauncher-full.bin` (Command Prompt or PowerShell; change `COM3` to the port of your ESP32).
+
+```
 python -m pip install esptool==4.8.1
 python -m esptool --chip esp32 --port COM3 write_flash 0x0 EmuLauncher-full.bin
 ```
 
-Run the commands in the folder containing `EmuLauncher-full.bin`. If `python` is not recognized, use `py -m pip ...` and `py -m esptool ...` instead.
+If `python` is not found, use `py -m pip ...` and `py -m esptool ...` instead.
 
-On first boot, EmuLauncher copies itself to the launcher partition. Flashing the full image replaces the existing flash partitions, firmware, and settings. GitHub Actions builds the launcher `.bin` and both PSRAM-enabled/disabled emulator ZIPs, then publishes them in a GitHub Release whenever a tag beginning with `v` (for example, `v1.0.0`) is pushed.
+On the first start, "INSTALLING THE LAUNCHER..." appears, and the machine selector opens after about 10 seconds. Flashing the complete image replaces the partitions, programs and settings (such as the SD pins) in the flash.
 
-### Use
+## Use
 
-- **Select a machine**: In an emulator's startup menu, press Enter on **Next** to cycle through machines whose `.BIN` files are present. For MARK III, Mega Drive, and PC Engine, press TAB or controller button 3 in the ROM list. You can still choose **Run** to continue using the current machine.
-- **Open the selector again**: During the 1.5-second “STARTING ...” message, press ESC to open the machine selector.
-- **Choose SD pins**: Press ESC to open the selector, move to **SD PINS** with the up/down keys, and change the setting with the left/right keys. The ESP32 saves the selection for the next boot.
-- If an emulator menu shows “(NO LAUNCHER)”, EmuLauncher is not installed.
+- **Choose a machine**: in an emulator's boot menu, press Left/Right on `Next` to step through the machines that have a `.BIN`, and Enter to decide (only then is `/EMU/NEXT.TXT` written, and "(NEXT AFTER RESET)" is shown; before deciding, "(AFTER RESET)"). After deciding, you can still choose Run to keep using the current machine.
+- **Choose again**: press ESC while "STARTING ..." is shown during a switch (1.5 seconds) to pick from the machine list.
+- If a boot menu shows "(NO LAUNCHER)", EmuLauncher is not installed yet.
 
-### Restore the original behavior
+## Undo
 
-- **Disable switching only**: Delete `/EMU/NEXT.TXT` from the SD card. The emulator flashed over USB will then boot normally.
-- **Remove EmuLauncher**: In Arduino IDE, set **Tools → Erase All Flash Before Sketch Upload** to **Enabled**, then upload the desired emulator from a sketch folder that does not contain `emu_switch.h` or `partitions.csv` (the unmodified release version). Set the option back to **Disabled** afterward. The SD card contents are not erased.
+- **Stop switching only**: delete `/EMU/NEXT.TXT` from the SD card. The machine flashed over USB then starts as it is.
+- **Remove EmuLauncher**: set "Tools" → "Erase All Flash Before Sketch Upload" to "Enabled", and upload the machine you use from a folder without `emu_switch.h` and `partitions.csv` (as released). Set it back to "Disabled" afterwards. The SD card contents are not erased (the settings kept in the ESP32, such as the SD pins, are).
