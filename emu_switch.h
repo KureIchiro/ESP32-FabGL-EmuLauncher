@@ -3,27 +3,44 @@
 //  ・SD の /EMU に機種ごとのプログラム(<ID>.BIN)と、次に起動する機種の ID を書いた NEXT.TXT を置く
 //  ・各機種は起動時(SD を開いたあと)に emuSwitchCheck を呼ぶ。NEXT.TXT の機種が自分でなく、その .BIN があれば、
 //    起動用プログラム(factory パーティション)に切り替えて再起動する。起動用プログラムが .BIN を書き込んで起動する
-//  ・起動メニューの「Next」で次に起動する機種を選ぶ(NEXT.TXT に書く。電源を入れ直すかリセットすると切り替わる)
+//  ・起動メニューの「Next」で次に起動する機種を選ぶ。左右で選び、Enter で決める(このときだけ NEXT.TXT に書く)。
+//    電源を入れ直すかリセットすると切り替わる
 //  ・パーティションの分け方は partitions.csv(全機種と起動用プログラムで同じ。スケッチのフォルダに置く)
+//  ・SD は POSIX の stat / open / read / write で読み書きする(Arduino の File と String はヒープを取るので使わない)。
+//    SD.begin のマウント先は既定の "/sd"
 // ============================================================================
 #pragma once
 #include <Arduino.h>
 #include <SD.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <strings.h>
+#include <sys/stat.h>
 #include <esp_partition.h>
 #include <esp_ota_ops.h>
 
+#define EMU_SD_MOUNT  "/sd"
 #define EMU_DIR       "/EMU"
 #define EMU_NEXT_FILE "/EMU/NEXT.TXT"
-#define EMU_COUNT     9
-static const char *const EMU_ID[EMU_COUNT]   = { "MSX", "MSX2", "MARKIII", "PC88", "X1", "X1TURBO", "MZ2500", "MD", "PCE" };
-static const char *const EMU_NAME[EMU_COUNT] = { "MSX", "MSX2+", "MARK III", "PC-8801mkIISR", "X1", "X1turbo", "MZ-2500", "MEGA DRIVE", "PC ENGINE" };
+#define EMU_COUNT     10
+static const char *const EMU_ID[EMU_COUNT]   = { "MSX", "MSX2", "MARKIII", "PC88", "X1", "X1TURBO", "MZ2500", "MD", "PCE", "SNES" };
+static const char *const EMU_NAME[EMU_COUNT] = { "MSX", "MSX2+", "MARK III", "PC-8801mkIISR", "X1", "X1turbo", "MZ-2500", "MEGA DRIVE", "PC ENGINE", "SUPER FAMICOM" };
 
-static inline int emuIndexOf(const String &id) {
-  for (int i = 0; i < EMU_COUNT; i++) if (id.equalsIgnoreCase(EMU_ID[i])) return i;
+static inline int emuIndexOf(const char *id) {
+  for (int i = 0; i < EMU_COUNT; i++) if (strcasecmp(id, EMU_ID[i]) == 0) return i;
   return -1;
 }
-static inline String emuBinPath(int i) { return String(EMU_DIR "/") + EMU_ID[i] + ".BIN"; }
-static inline bool emuBinExists(int i) { return i >= 0 && i < EMU_COUNT && SD.exists(emuBinPath(i)); }
+static inline const char *emuBinPath(int i, char *buf, size_t n) {
+  snprintf(buf, n, EMU_DIR "/%s.BIN", EMU_ID[i]);
+  return buf;
+}
+static inline bool emuBinExists(int i) {
+  if (i < 0 || i >= EMU_COUNT) return false;
+  char p[40];
+  snprintf(p, sizeof(p), EMU_SD_MOUNT EMU_DIR "/%s.BIN", EMU_ID[i]);
+  struct stat st;
+  return stat(p, &st) == 0 && S_ISREG(st.st_mode);
+}
 
 static inline const esp_partition_t *emuLauncherPartition() {
   const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_FACTORY, nullptr);
@@ -33,27 +50,36 @@ static inline const esp_partition_t *emuLauncherPartition() {
 }
 
 static inline int emuReadNext() {
-  File f = SD.open(EMU_NEXT_FILE);
-  if (!f) return -1;
-  String s = f.readStringUntil('\n');
-  f.close();
-  s.trim();
-  return emuIndexOf(s);
+  const int fd = open(EMU_SD_MOUNT EMU_NEXT_FILE, O_RDONLY);
+  if (fd < 0) return -1;
+  char s[16];
+  const int n = read(fd, s, sizeof(s) - 1);
+  close(fd);
+  if (n <= 0) return -1;
+  s[n] = 0;
+  char *b = s;
+  while (*b == ' ' || *b == '\t') b++;
+  char *e = b;
+  while (*e && *e != '\r' && *e != '\n' && *e != ' ' && *e != '\t') e++;
+  *e = 0;
+  return emuIndexOf(b);
 }
 static inline bool emuWriteNext(int i) {
   if (i < 0 || i >= EMU_COUNT) return false;
-  if (!SD.exists(EMU_DIR)) SD.mkdir(EMU_DIR);
-  File f = SD.open(EMU_NEXT_FILE, FILE_WRITE);
-  if (!f) return false;
-  f.println(EMU_ID[i]);
-  f.close();
-  return true;
+  struct stat st;
+  if (stat(EMU_SD_MOUNT EMU_DIR, &st) != 0) mkdir(EMU_SD_MOUNT EMU_DIR, 0777);
+  const int fd = open(EMU_SD_MOUNT EMU_NEXT_FILE, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+  if (fd < 0) return false;
+  char s[16];
+  const int n = snprintf(s, sizeof(s), "%s\r\n", EMU_ID[i]);
+  const bool ok = write(fd, s, n) == n && fsync(fd) == 0;
+  return close(fd) == 0 && ok;
 }
 
 static inline void emuSwitchCheck(const char *myId) {
   const int next = emuReadNext();
-  if (next < 0 || String(myId).equalsIgnoreCase(EMU_ID[next])) return;
-  if (!emuBinExists(next)) { Serial.printf("EMU: %s not found, staying on %s\n", emuBinPath(next).c_str(), myId); return; }
+  if (next < 0 || strcasecmp(myId, EMU_ID[next]) == 0) return;
+  if (!emuBinExists(next)) { Serial.printf("EMU: " EMU_DIR "/%s.BIN not found, staying on %s\n", EMU_ID[next], myId); return; }
   const esp_partition_t *p = emuLauncherPartition();
   if (!p) { Serial.println("EMU: launcher not installed (see EmuLauncher)"); return; }
   Serial.printf("EMU: switching to %s\n", EMU_ID[next]);
@@ -61,45 +87,34 @@ static inline void emuSwitchCheck(const char *myId) {
 }
 
 static int emuNextSaved = -1;
+
 static inline int emuNextInit(const char *myId) {
   const int next = emuReadNext(), me = emuIndexOf(myId);
-  const int selected = (next >= 0 && (next == me || emuBinExists(next))) ? next : me;
-  emuNextSaved = selected;
-  return selected;
+  emuNextSaved = (next >= 0 && (next == me || emuBinExists(next))) ? next : me;
+  return emuNextSaved;
 }
 static inline int emuNextStep(int cur, int dir, const char *myId) {
   if (!emuLauncherPartition()) return cur;
-  const int me = emuIndexOf(myId), step = dir < 0 ? EMU_COUNT - 1 : 1;
+  const int me = emuIndexOf(myId), d = dir < 0 ? EMU_COUNT - 1 : 1;
   if (cur < 0) cur = me;
   for (int k = 1; k <= EMU_COUNT; k++) {
-    const int i = (cur + k * step) % EMU_COUNT;
+    const int i = (cur + k * d) % EMU_COUNT;
     if (i == me || emuBinExists(i)) return i;
   }
   return cur;
 }
 static inline bool emuNextCommit(int cur) {
-  if (cur < 0 || cur >= EMU_COUNT || !emuLauncherPartition()) return false;
+  if (cur < 0 || !emuLauncherPartition()) return false;
   if (!emuWriteNext(cur)) { Serial.println("EMU: cannot write " EMU_NEXT_FILE); return false; }
   emuNextSaved = cur;
   return true;
 }
-static inline int emuNextCycle(int cur, const char *myId) {
-  if (!emuLauncherPartition()) return cur;
-  const int me = emuIndexOf(myId);
-  for (int k = 1; k <= EMU_COUNT; k++) {
-    const int i = (cur + k) % EMU_COUNT;
-    if (i == me || emuBinExists(i)) {
-      if (emuWriteNext(i)) emuNextSaved = i;
-      return i;
-    }
-  }
-  return cur;
-}
+static const char *const EMU_SHORT[EMU_COUNT] = { "MSX", "MSX2+", "MARK III", "PC-88", "X1", "X1turbo", "MZ-2500", "MD", "PCE", "SFC" };
 static inline void emuNextLabel(int cur, const char *myId, char *buf, size_t n) {
   const int me = emuIndexOf(myId);
-  if (cur < 0 || cur >= EMU_COUNT) cur = me < 0 ? 0 : me;
+  if (cur < 0) cur = me < 0 ? 0 : me;
   const char *suffix = !emuLauncherPartition() ? " (NO LAUNCHER)"
                      : cur != emuNextSaved ? " (AFTER RESET)"
                      : cur != me ? " (NEXT AFTER RESET)" : "";
-  snprintf(buf, n, "%s%s", EMU_NAME[cur], suffix);
+  if (snprintf(buf, n, "%s%s", EMU_NAME[cur], suffix) >= (int)n) snprintf(buf, n, "%s%s", EMU_SHORT[cur], suffix);
 }
