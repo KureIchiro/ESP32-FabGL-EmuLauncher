@@ -63,7 +63,7 @@ jobs:
           PARTITIONS="$HOME/.arduino15/packages/esp32/hardware/esp32/2.0.5/tools/partitions"
           SKETCH="$RUNNER_TEMP/EmuLauncher"
           mkdir -p "$SKETCH"
-          cp EmuLauncher.ino emu_switch.h "$SKETCH/"
+          cp EmuLauncher.ino emu_switch.h emu_settings.h "$SKETCH/"
           cp partitions.csv "$PARTITIONS/emu_launcher.csv"
           arduino-cli compile \
             --fqbn esp32:esp32:esp32:FlashMode=dio,FlashFreq=40,FlashSize=4M \
