@@ -1,6 +1,7 @@
 # EmuLauncher（機種の切り替え）
 
 TTGO VGA32 で、MSX・MSX2+・MARK III・PC-8801mkIISR・X1・X1turbo・MZ-2500・メガドライブ・PC エンジン・スーパーファミコンのエミュレータを切り替えて使うための起動用プログラムです。各機種の起動メニューで「次に起動する機種」を選び、電源を入れ直すかリセットすると、その機種に切り替わります（切り替えるときだけ 10〜20 秒かかります）。
+画面の表示周波数は互換性を重視し、MZ-2500・X1turbo・PC-8801mkIISR は 56Hz、その他の機種は 60Hz です。
 しくみは `TECHNICAL.md` にあります。
 
 ## 準備
@@ -60,6 +61,7 @@ python -m esptool --chip esp32 --port COM3 write_flash 0x0 EmuLauncher-full.bin
 # English
 
 A boot program for switching between the MSX, MSX2+, MARK III, PC-8801mkIISR, X1, X1turbo, MZ-2500, Mega Drive, PC Engine and Super Famicom (SNES) emulators on the TTGO VGA32. Choose the next machine in an emulator's boot menu, then power-cycle or reset the board to switch to it (only a switch takes 10-20 seconds).
+For compatibility, the display refresh rate is 56 Hz on MZ-2500, X1turbo and PC-8801mkIISR, and 60 Hz on all other systems.
 How it works: see `TECHNICAL.md`.
 
 ## Setup
