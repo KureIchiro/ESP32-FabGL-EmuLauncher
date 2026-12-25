@@ -50,6 +50,9 @@ jobs:
           git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-SMSEmulator.git "$SOURCE_ROOT/ESP32-FabGL-SMSEmulator"
           git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-SNESEmulator.git "$SOURCE_ROOT/ESP32-FabGL-SNESEmulator"
           git clone --depth 1 https://github.com/KureIchiro/ESP32-FabGL-X1Emulator.git "$SOURCE_ROOT/ESP32-FabGL-X1Emulator"
+          MSX2_REVISION=e45f06ae5245091de6dbc7f421c9a044589d7265
+          git -C "$SOURCE_ROOT/ESP32-FabGL-MSX2Emulator" fetch --depth 1 origin "$MSX2_REVISION"
+          git -C "$SOURCE_ROOT/ESP32-FabGL-MSX2Emulator" checkout --detach FETCH_HEAD
 
       - name: Apply emulator FabGL patches
         run: |
