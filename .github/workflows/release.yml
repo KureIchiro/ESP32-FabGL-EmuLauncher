@@ -53,6 +53,9 @@ jobs:
           MSX2_REVISION=e45f06ae5245091de6dbc7f421c9a044589d7265
           git -C "$SOURCE_ROOT/ESP32-FabGL-MSX2Emulator" fetch --depth 1 origin "$MSX2_REVISION"
           git -C "$SOURCE_ROOT/ESP32-FabGL-MSX2Emulator" checkout --detach FETCH_HEAD
+          PC88_REVISION=7a8c5c41a9cc7307502736354b0f7e10e8ba10de
+          git -C "$SOURCE_ROOT/ESP32-FabGL-88SREmulator" fetch --depth 1 origin "$PC88_REVISION"
+          git -C "$SOURCE_ROOT/ESP32-FabGL-88SREmulator" checkout --detach FETCH_HEAD
 
       - name: Apply emulator FabGL patches
         run: |
